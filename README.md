@@ -15,6 +15,14 @@ What is working for now:
   - All sensors that your device may have: voltage, frequency, temperatures, humidity, pressure, TVOC, CO2
   - Turn on/off, winter mode, heater switches
   - Set current display mode for recuperator's display
+  - Keep the recuperator's clock in sync (optional `time_id`, see example config)
+  - Display mode changes are verified against the device (one step at a time, or a single direct
+    command with `direct_control: true`), so devices with fewer display modes or a different mode
+    order no longer end up on the wrong page. The direct command is what the official app sends and
+    is confirmed on a PRANA 150 (firmware 49); try it, the component falls back to stepping if your
+    device ignores it
+  - The display-mode select offers only the pages your device has: list them under `modes:`, or let the
+    component detect them from the sensors the device reports (applied on the next boot)
 
 
 See [example config](https://github.com/voed/esphome_prana_ble/blob/master/prana_conf_example.yaml) to create your own configuration.

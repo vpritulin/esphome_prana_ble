@@ -2,6 +2,7 @@
 
 #include "esphome/components/ble_client/ble_client.h"
 #include "esphome/components/esp32_ble_tracker/esp32_ble_tracker.h"
+#include "esphome/components/time/real_time_clock.h"
 #include "esphome/core/component.h"
 #include "esphome/core/defines.h"
 #include "esphome/core/hal.h"
@@ -71,10 +72,28 @@ class PranaBLEHub : public esphome::ble_client::BLEClientNode, public PollingCom
   void set_brightness(short value);
 
   short get_display_mode();
-  void set_display_mode(short mode);
+  /** Request a display mode. Asynchronous: the device is stepped (or set directly) and every step is
+   *  verified against the reported display_mode; the select is updated from status notifications.
+   *  @return `false` if the request was not accepted: no status yet, invalid mode, or a mode this device
+   *  does not have (see set_display_supported()). */
+  bool set_display_mode(short mode);
+  void set_display_direct(bool direct) { this->display_direct_ = direct; }
+  /** The modes this device has, as a bit set (1 << PranaDisplayMode). Requests for other modes are
+   *  refused without touching the device. Set by the display select (`modes:` or detected); default all. */
+  void set_display_supported(uint16_t modes) { this->display_supported_ = modes; }
+  /** @return `true` while a display mode change is being carried out (the select then holds its state). */
+  bool display_busy() { return this->display_target_ >= 0; }
+  PranaFanMode get_fan_mode() { return status.fan_mode; }
 
   bool set_winter_mode(bool state);
   bool set_heating(bool state);
+  bool set_night_mode(bool state);
+
+  /** Clock sync. Writes the ESP's current local time into the recuperator (same packet the official app sends). */
+  void set_time_id(time::RealTimeClock *rtc) { this->time_ = rtc; }
+  void set_time_sync_interval(uint32_t interval_ms) { this->time_sync_interval_ = interval_ms; }
+  /** @return `true` if the packet was written. Fails when not connected or when the ESP has no valid time yet. */
+  bool sync_time();
 
   /** Send the `button`. */
   bool send_command(const PranaCommand command, bool update=false);
@@ -84,7 +103,8 @@ class PranaBLEHub : public esphome::ble_client::BLEClientNode, public PollingCom
   bool is_connected() { return this->node_state == espbt::ClientState::ESTABLISHED; }
   bool is_connection_enabled() { return this->keep_connected_; }
 
-  bool has_status() { return true;} //this->status != nullptr; }
+  /** @return `true` once at least one status notification has been received on this connection. */
+  bool has_status() { return this->last_notify_ != 0; }
 
   /** Register a `BedJetClient` child component. */
   void register_child(PranaBLEClient *obj);
@@ -125,19 +145,52 @@ class PranaBLEHub : public esphome::ble_client::BLEClientNode, public PollingCom
   static const uint32_t NOTIFY_WARN_THRESHOLD = 300000;
   static const uint32_t DEFAULT_STATUS_TIMEOUT = 900000;
 
-  PranaStatusPacket status;
-  bool fans_locked_;
+  PranaStatusPacket status{};
+  bool fans_locked_{false};
+
+  /* Display mode change state machine (see prana_ble_hub.cpp, "Display mode") */
+  static const uint32_t DISPLAY_STEP_TIMEOUT_MS = 700;
+  static const uint8_t DISPLAY_MAX_STEPS = 16;
+  static const uint8_t DISPLAY_MAX_WRITE_RETRIES = 10;
+  static const uint8_t DISPLAY_DIRECT_MISSES_TO_LATCH = 2;
+  bool display_direct_{false};          // config: try CMD_DISPLAY_SET_BASE + mode first
+  uint16_t display_supported_{PRANA_DISPLAY_MODES_ALL};
+  bool display_direct_failed_{false};   // direct set unconfirmed repeatedly on this connection -> step only
+  uint8_t display_direct_misses_{0};    // consecutive unconfirmed direct attempts
+  int16_t display_target_{-1};          // -1 == idle
+  bool display_direct_pending_{false};  // a direct set was sent, waiting for confirmation
+  bool display_direct_retry_{false};
+  bool display_settling_{false};        // waiting for a fresh status before the first press of a walk
+  int16_t display_last_seen_{-1};
+  uint8_t display_budget_{0};
+  uint8_t display_write_retries_{0};
+  uint8_t display_stall_{0};            // consecutive timeouts without progress
+  bool display_right_{true};
+  bool display_reversed_{false};
+  uint16_t display_visited_{0};
+  void display_start_walk_(bool settle);
+  void display_walk_from_(uint8_t mode);
+  void display_step_();
+  void display_on_status_(uint8_t mode);
+  void display_on_timeout_();
+  void display_finish_(const char *why, bool failed = false);
+  bool display_prefer_right_(uint8_t from, uint8_t to);
 
   uint8_t set_notify_(bool enable);
   /** Send the `PranaCmdPacket` to the device. */
-  uint8_t send_packet(PranaCmdPacket *pkt, bool update=false);
-  uint8_t send_data(uint8_t data[], uint8_t len);
+  esp_err_t send_packet(PranaCmdPacket *pkt, bool update=false);
+  esp_err_t send_data(uint8_t data[], uint8_t len);
 
   void set_name_(const std::string &name) { this->name_ = name; }
-  uint8_t send_update_request();
+  esp_err_t send_update_request();
   std::string name_;
 
   uint32_t last_notify_ = 0;
+  time::RealTimeClock *time_{nullptr};
+  uint32_t time_sync_interval_{0};
+  uint32_t last_time_sync_ = 0;
+  uint32_t last_time_sync_attempt_ = 0;
+  bool time_synced_ = false;
   bool force_refresh_ = false;
   bool keep_connected_ = true;
 

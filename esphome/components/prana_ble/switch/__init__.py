@@ -26,11 +26,13 @@ CONF_WINTER_MODE = "winter_mode"
 CONF_AUTO_MODE = "auto_mode"
 CONF_CONNECT = "connect"
 CONF_FAN_LOCK = "fan_lock"
+CONF_NIGHT_MODE = "night_mode"
 
 ICON_BT_CONNECT="mdi:bluetooth-connect"
 ICON_HEAT="mdi:heat-wave"
 ICON_WINTER="mdi:snowflake-thermometer"
 ICON_LOCK="mdi:lock"
+ICON_NIGHT="mdi:weather-night"
 CONFIG_SCHEMA = (
     cv.Schema(
         {
@@ -54,7 +56,11 @@ CONFIG_SCHEMA = (
             cv.Optional(CONF_FAN_LOCK): switch.switch_schema(
                 PranaBLESwitch,
                 icon=ICON_LOCK
-            )
+            ),
+            cv.Optional(CONF_NIGHT_MODE): switch.switch_schema(
+                PranaBLESwitch,
+                icon=ICON_NIGHT
+            ),
         }
     )
     .extend(cv.COMPONENT_SCHEMA)
@@ -91,4 +97,10 @@ async def to_code(config):
         sw = await switch.new_switch(config[CONF_FAN_LOCK])
         await cg.register_component(sw, config)
         cg.add(sw.set_switch_type(PranaSwitchType.FAN_LOCK))
+        await register_prana_child(sw, config)
+
+    if CONF_NIGHT_MODE in config:
+        sw = await switch.new_switch(config[CONF_NIGHT_MODE])
+        await cg.register_component(sw, config)
+        cg.add(sw.set_switch_type(PranaSwitchType.NIGHT))
         await register_prana_child(sw, config)

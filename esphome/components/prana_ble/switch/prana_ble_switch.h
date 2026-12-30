@@ -19,7 +19,8 @@ enum PranaSwitchType
   HEAT,
   WINTER,
   CONNECT,
-  FAN_LOCK
+  FAN_LOCK,
+  NIGHT
 };
 
 class PranaBLESwitch : public switch_::Switch, public PranaBLEClient, public Component {

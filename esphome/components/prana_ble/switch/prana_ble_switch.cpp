@@ -15,7 +15,7 @@ void PranaBLESwitch::dump_config() { LOG_SWITCH("", "Prana BLE Switch", this); }
 std::string PranaBLESwitch::describe() { return str_sprintf("Prana BLE Switch %s", this->get_name().c_str()); }
 
 void PranaBLESwitch::write_state(bool state) {
-  if (switch_type_ != PranaSwitchType::CONNECT && !this->parent_->is_connected()) {
+  if (switch_type_ != PranaSwitchType::CONNECT && (!this->parent_->is_connected() || !this->parent_->has_status())) {
     ESP_LOGW(TAG, "Not connected, cannot handle control call yet.");
     return;
   }
@@ -23,10 +23,11 @@ void PranaBLESwitch::write_state(bool state) {
   {
     case PranaSwitchType::ENABLE:
     {
+      // state-aware: the power command is a toggle on recent firmware
       if(!state)
-        this->parent_->command_poweroff();
+        this->parent_->set_fan_off(PranaFan::FAN_BOTH);
       else
-        this->parent_->command_poweron();
+        this->parent_->set_fan_on(PranaFan::FAN_BOTH);
       break;
     }
 
@@ -38,6 +39,11 @@ void PranaBLESwitch::write_state(bool state) {
     case PranaSwitchType::WINTER:
     {
       parent_->set_winter_mode(state);
+      break;
+    }
+    case PranaSwitchType::NIGHT:
+    {
+      parent_->set_night_mode(state);
       break;
     }
     case PranaSwitchType::CONNECT:
@@ -80,6 +86,11 @@ void PranaBLESwitch::on_status(const PranaStatusPacket *data) {
     case PranaSwitchType::WINTER:
     {
       this->publish_state(data->winter_mode);
+      break;
+    }
+    case PranaSwitchType::NIGHT:
+    {
+      this->publish_state(data->night_mode);
       break;
     }
     case PranaSwitchType::CONNECT:
