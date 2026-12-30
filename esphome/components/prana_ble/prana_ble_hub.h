@@ -84,6 +84,8 @@ class PranaBLEHub : public esphome::ble_client::BLEClientNode, public PollingCom
   /** @return `true` while a display mode change is being carried out (the select then holds its state). */
   bool display_busy() { return this->display_target_ >= 0; }
   PranaFanMode get_fan_mode() { return status.fan_mode; }
+  bool get_night_mode() { return status.night_mode; }
+  bool get_boost() { return status.boost; }
 
   bool set_winter_mode(bool state);
   bool set_heating(bool state);

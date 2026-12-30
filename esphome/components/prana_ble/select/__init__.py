@@ -90,7 +90,8 @@ async def to_code(config):
     if CONF_FAN_MODE in config:
         sel = await select.new_select(
             config[CONF_FAN_MODE],
-            options=["Manual", "Auto", "Auto+"]
+            # "Night" and "Boost" are separate flags of the device, shown here as more modes
+            options=["Manual", "Auto", "Auto+", "Night", "Boost"]
         )
         await cg.register_component(sel, config)
         await register_prana_child(sel, config)

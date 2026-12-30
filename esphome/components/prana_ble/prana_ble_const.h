@@ -203,7 +203,8 @@ struct PranaStatusPacket {
   uint8_t unused4;
   bool night_mode : 8; //16
   uint8_t unused11;
-  uint8_t unknown1[2];
+  bool boost : 8; //18
+  uint8_t unknown1;
   PranaFanMode fan_mode; //20
   uint8_t unused5;
   bool fans_locked : 8; //22

@@ -4,6 +4,8 @@
 namespace esphome {
 namespace prana_ble {
 
+static const char *const FAN_MODE_NIGHT = "Night";
+static const char *const FAN_MODE_BOOST = "Boost";
 
 PranaFanMode get_mode_from_string(const std::string& mode_string)
 {
@@ -20,18 +22,54 @@ void PranaBLEFanSelect::control(const std::string &value) {
     ESP_LOGW(TAG, "Not connected, cannot handle control call yet.");
     return;
   }
+  if(value == FAN_MODE_NIGHT)
+  {
+    this->parent_->set_night_mode(true);
+    this->publish_state(value);
+    return;
+  }
+
+  if(value == FAN_MODE_BOOST)
+  {
+    if(this->parent_->get_night_mode())
+      this->parent_->set_night_mode(false);
+    if(!this->parent_->get_boost())
+      this->parent_->command_high_speed();
+    this->publish_state(value);
+    return;
+  }
+
   auto ival = get_mode_from_string(value);
+  // Night and Boost are left by changing the speed: up from Night, down from Boost (the maximum)
+  bool leave_special = this->parent_->get_boost() || this->parent_->get_night_mode();
+  if(this->parent_->get_boost())
+    this->parent_->command_fans_speed_down();
+  else if(this->parent_->get_night_mode())
+    this->parent_->set_night_mode(false);
+
   if(parent_->get_fan_mode() != ival)
   {
     ESP_LOGW(TAG, "Setting value: %s %i", value.c_str(), ival);
     parent_->set_auto_mode(ival);
     this->publish_state(value);
   }
+  else if(leave_special)
+    this->publish_state(value);
 }
 
 void PranaBLEFanSelect::on_status(const PranaStatusPacket *data) {
   if(data == nullptr)
     return;
+  if(data->boost)
+  {
+    this->publish_state(FAN_MODE_BOOST);
+    return;
+  }
+  if(data->night_mode)
+  {
+    this->publish_state(FAN_MODE_NIGHT);
+    return;
+  }
   auto mode = data->fan_mode;
   if(mode >= PRANA_FAN_MODES.size())
   {
