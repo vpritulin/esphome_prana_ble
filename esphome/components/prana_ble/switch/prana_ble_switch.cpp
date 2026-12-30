@@ -12,7 +12,7 @@ namespace prana_ble {
 
 
 void PranaBLESwitch::dump_config() { LOG_SWITCH("", "Prana BLE Switch", this); }
-std::string PranaBLESwitch::describe() { return str_sprintf("Prana BLE Switch %s", this->get_name().c_str()); }
+std::string PranaBLESwitch::describe() { return str_sprintf("Prana BLE Switch %s", LOG_STR_ARG(this->get_log_name())); }
 
 void PranaBLESwitch::write_state(bool state) {
   if (switch_type_ != PranaSwitchType::CONNECT && (!this->parent_->is_connected() || !this->parent_->has_status())) {

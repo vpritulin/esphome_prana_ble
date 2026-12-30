@@ -33,7 +33,7 @@ void PranaBLEDisplaySelect::setup() {
     this->parent_->set_display_supported(this->configured_modes_);
     return;
   }
-  this->pref_ = global_preferences->make_preference<uint16_t>(this->get_object_id_hash() ^ DISPLAY_MODES_PREF_VERSION);
+  this->pref_ = this->make_entity_preference<uint16_t>(DISPLAY_MODES_PREF_VERSION);
   uint16_t stored = 0;
   if(this->pref_.load(&stored) && (stored & PRANA_DISPLAY_MODES_BASE) == PRANA_DISPLAY_MODES_BASE &&
      (stored & ~PRANA_DISPLAY_MODES_ALL) == 0)
@@ -69,7 +69,7 @@ void PranaBLEDisplaySelect::detect_modes_(const PranaStatusPacket *data) {
   this->pref_.save(&modes);
   this->parent_->set_display_supported(modes);
   ESP_LOGI(TAG, "[%s] Display modes on this device: %s (%s; restart the ESP to update the option list in Home Assistant)",
-           this->get_name().c_str(), prana_display_modes_to_string(modes).c_str(), first ? "stored" : "updated");
+           LOG_STR_ARG(this->get_log_name()), prana_display_modes_to_string(modes).c_str(), first ? "stored" : "updated");
 }
 
 void PranaBLEDisplaySelect::control(const std::string &value) {
@@ -109,7 +109,7 @@ void PranaBLEDisplaySelect::on_status(const PranaStatusPacket *data) {
     {
       this->unlisted_mode_ = data->display_mode;
       ESP_LOGW(TAG, "[%s] Device shows display mode %i (%s), which is not one of the select's options",
-               this->get_name().c_str(), data->display_mode, option.c_str());
+               LOG_STR_ARG(this->get_log_name()), data->display_mode, option.c_str());
     }
     return;
   }
